@@ -24,8 +24,14 @@ MALE_VOICE_MODEL = "en/en_US/libritts/high/en_US-libritts-high.onnx"
 MALE_VOICE_REVISION = "7d1912925c997866f80a3948d2122926c87a6058"
 MALE_VOICE_SPEAKER = "p4535"  # LibriTTS speaker 4535.
 MAX_TEXT_LENGTH = 280
-SAMPLE_AUDIO = '<div class="voices" id="voices"></div>'
+VOICES = ("female", "male")
+VOICE_PREVIEWS = {
+    f"/voice-previews/{voice}.wav": Path(__file__).with_name("voice_previews") / f"{voice}.wav"
+    for voice in VOICES
+}
 VOICE_SECTION = '<div class="audio-row">'
+VOICE_BUTTON_LABEL = 'b.textContent = `▶ ${item.label}`;'
+CLEAR_AUDIO_EXAMPLE = "pressed($('voices'), null); checkRadio('audio_example', null);"
 
 
 def configure_coreml_warp():
@@ -80,10 +86,21 @@ class TalkingHeadHandler(DemoHandler):
     synthesizers = {}
 
     def do_GET(self):
-        if urlsplit(self.path).path == "/":
+        path = urlsplit(self.path).path
+        if path == "/":
             self._send_bytes(self.server.page, "text/html; charset=utf-8")
+        elif path in VOICE_PREVIEWS:
+            self._send_file(VOICE_PREVIEWS[path], "audio/wav")
         else:
             super().do_GET()
+
+    def _input_or_example(self, fields, upload_name, example_name, example_kind, limit, allowed_suffixes):
+        upload = fields.get(upload_name, {})
+        if example_kind == "audio" and not (upload.get("data") and upload.get("filename")):
+            voice = self._text(fields, example_name)
+            if voice in VOICES:
+                return {"path": VOICE_PREVIEWS[f"/voice-previews/{voice}.wav"], "suffix": ".wav"}
+        return super()._input_or_example(fields, upload_name, example_name, example_kind, limit, allowed_suffixes)
 
     def do_POST(self):
         if urlsplit(self.path).path != "/api/voice":
@@ -101,7 +118,7 @@ class TalkingHeadHandler(DemoHandler):
             if not isinstance(text, str) or not 0 < len(text.strip()) <= MAX_TEXT_LENGTH:
                 raise ValueError(f"Enter 1–{MAX_TEXT_LENGTH} characters of English text.")
             voice = request.get("voice", "female")
-            if voice not in ("female", "male"):
+            if voice not in VOICES:
                 raise ValueError('Choose "female" or "male" for voice.')
             with self.voice_lock:
                 if voice not in self.synthesizers:
@@ -138,16 +155,24 @@ def main():
     configure_frame_progress()
 
     page = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-    if page.count(SAMPLE_AUDIO) != 1 or page.count(VOICE_SECTION) != 1:
+    if (
+        page.count(VOICE_SECTION) != 1
+        or page.count(VOICE_BUTTON_LABEL) != 1
+        or page.count(CLEAR_AUDIO_EXAMPLE) != 2
+        or page.count(".then(renderExamples)") != 1
+    ):
         raise RuntimeError("The installed Ampixa page does not match the typed voice extension.")
-    page = page.replace("<i>2</i>pick a voice", "<i>2</i>choose audio")
+    presets = [
+        {"id": voice, "label": f"English · {voice}", "url": f"/voice-previews/{voice}.wav"}
+        for voice in VOICES
+    ]
     page = page.replace(
-        SAMPLE_AUDIO,
-        '<p id="sampleAudioLabel" style="margin:0 0 8px;font:12px/1.5 var(--mono)">'
-        'Sample recordings</p>\n'
-        '<div class="voices" id="voices" role="group" aria-labelledby="sampleAudioLabel"></div>',
+        ".then(renderExamples)",
+        f".then(data => renderExamples({{...data, audio: {json.dumps(presets)}}}))",
     )
-    page = page.replace("use your own audio</span>", "upload a recording</span>")
+    page = page.replace(VOICE_BUTTON_LABEL, f"b.value = item.id; {VOICE_BUTTON_LABEL}")
+    # Keep the voice picked while uploaded, recorded, or generated audio replaces its preview.
+    page = page.replace(CLEAR_AUDIO_EXAMPLE, "checkRadio('audio_example', null);")
     page = page.replace(
         "Runs on this machine with the native model: real time on Apple silicon and NVIDIA GPUs. "
         "Nothing leaves your computer.",

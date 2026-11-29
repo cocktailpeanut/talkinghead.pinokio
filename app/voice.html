@@ -2,11 +2,6 @@
   <label class="big" for="voiceText">Type what it should say</label>
   <textarea id="voiceText" rows="3" maxlength="280" placeholder="Hello!" style="width:100%;box-sizing:border-box;resize:vertical;font:13px/1.5 var(--mono);padding:8px"></textarea>
   <div class="go">
-    <label class="hint" for="textVoice">Voice for typed text</label>
-    <select id="textVoice" style="font:13px var(--mono)">
-      <option value="female">English · female</option>
-      <option value="male">English · male</option>
-    </select>
     <button class="rec" id="makeVoice" type="button">generate speech ▶</button>
     <span class="n" id="voiceStatus" role="status"></span>
   </div>
@@ -14,11 +9,19 @@
 </div>
 <script type="module">
 const voiceText = document.getElementById('voiceText');
-const textVoice = document.getElementById('textVoice');
+const voiceChoices = document.getElementById('voices');
 const makeVoice = document.getElementById('makeVoice');
 const voiceStatus = document.getElementById('voiceStatus');
 const voicePreview = document.getElementById('voicePreview');
 let voiceUrl;
+let voiceSelection = 0;
+
+voiceChoices.addEventListener('click', event => {
+  if (!event.target.closest('button')) return;
+  voiceSelection += 1;
+  voicePreview.hidden = true;
+  voiceStatus.textContent = '';
+});
 
 makeVoice.addEventListener('click', async () => {
   const text = voiceText.value.trim();
@@ -27,8 +30,15 @@ makeVoice.addEventListener('click', async () => {
     voiceText.focus();
     return;
   }
-  const voice = textVoice.value;
-  makeVoice.disabled = textVoice.disabled = true;
+  const voice = voiceChoices.querySelector('button[aria-pressed="true"]')?.value;
+  if (!voice) {
+    voiceStatus.textContent = 'Pick a voice first.';
+    return;
+  }
+  const selection = voiceSelection;
+  const uploadedAudio = audioFile.files[0];
+  const recording = recordedAudio;
+  makeVoice.disabled = true;
   voiceStatus.textContent = `Generating ${voice} speech…`;
   try {
     const response = await fetch('/api/voice', {
@@ -38,8 +48,15 @@ makeVoice.addEventListener('click', async () => {
     });
     if (!response.ok) throw new Error((await response.json()).error);
     const wav = await response.blob();
+    if (selection !== voiceSelection) return;
+    if (uploadedAudio !== audioFile.files[0] || recording !== recordedAudio) {
+      voiceStatus.textContent = '';
+      return;
+    }
     if (preview) preview.pause();
     useAudio(new File([wav], `Generated ${voice} speech.wav`, {type: 'audio/wav'}));
+    document.getElementById('dropVoice').classList.remove('chosen');
+    document.getElementById('audioHint').textContent = AUDIO_HINT;
     if (voiceUrl) URL.revokeObjectURL(voiceUrl);
     voiceUrl = URL.createObjectURL(wav);
     voicePreview.src = voiceUrl;
@@ -48,9 +65,9 @@ makeVoice.addEventListener('click', async () => {
     voiceStatus.textContent = `Generated ${voice} speech.`;
     voicePreview.play().catch(() => {});
   } catch (error) {
-    voiceStatus.textContent = `Could not generate speech: ${error.message}`;
+    if (selection === voiceSelection) voiceStatus.textContent = `Could not generate speech: ${error.message}`;
   } finally {
-    makeVoice.disabled = textVoice.disabled = false;
+    makeVoice.disabled = false;
   }
 });
 </script>
