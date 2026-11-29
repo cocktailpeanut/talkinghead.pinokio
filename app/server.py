@@ -17,6 +17,7 @@ from render_progress import FrameProgressJobManager, configure_frame_progress
 
 VOICE = "heart-nano"
 MAX_TEXT_LENGTH = 280
+SAMPLE_AUDIO = '<div class="voices" id="voices"></div>'
 VOICE_SECTION = '<div class="audio-row">'
 
 
@@ -102,8 +103,16 @@ def main():
     configure_frame_progress()
 
     page = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-    if page.count(VOICE_SECTION) != 1:
+    if page.count(SAMPLE_AUDIO) != 1 or page.count(VOICE_SECTION) != 1:
         raise RuntimeError("The installed Ampixa page does not match the typed voice extension.")
+    page = page.replace("<i>2</i>pick a voice", "<i>2</i>choose audio")
+    page = page.replace(
+        SAMPLE_AUDIO,
+        '<p id="sampleAudioLabel" style="margin:0 0 8px;font:12px/1.5 var(--mono)">'
+        'Sample recordings</p>\n'
+        '<div class="voices" id="voices" role="group" aria-labelledby="sampleAudioLabel"></div>',
+    )
+    page = page.replace("use your own audio</span>", "upload a recording</span>")
     page = page.replace(
         "Runs on this machine with the native model: real time on Apple silicon and NVIDIA GPUs. "
         "Nothing leaves your computer.",

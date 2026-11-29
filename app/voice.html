@@ -1,9 +1,10 @@
 <div class="drop" style="cursor:auto">
   <label class="big" for="voiceText">Type what it should say</label>
-  <textarea id="voiceText" rows="3" maxlength="280" placeholder="Hello!" style="width:100%;box-sizing:border-box;resize:vertical;font:13px/1.5 var(--mono);padding:8px"></textarea>
+  <span class="hint" id="textVoice">Text-to-speech voice · English female (heart-nano)</span>
+  <textarea id="voiceText" aria-describedby="textVoice" rows="3" maxlength="280" placeholder="Hello!" style="width:100%;box-sizing:border-box;resize:vertical;font:13px/1.5 var(--mono);padding:8px"></textarea>
   <div class="go">
-    <button class="rec" id="makeVoice" type="button">make the voice ▶</button>
-    <span class="n" id="voiceStatus" role="status">heart-nano · English</span>
+    <button class="rec" id="makeVoice" type="button" aria-describedby="textVoice">generate speech ▶</button>
+    <span class="n" id="voiceStatus" role="status"></span>
   </div>
   <audio id="voicePreview" controls hidden style="width:100%"></audio>
 </div>
@@ -22,7 +23,7 @@ makeVoice.addEventListener('click', async () => {
     return;
   }
   makeVoice.disabled = true;
-  voiceStatus.textContent = 'Making the voice…';
+  voiceStatus.textContent = 'Generating speech…';
   try {
     const response = await fetch('/api/voice', {
       method: 'POST',
@@ -38,10 +39,10 @@ makeVoice.addEventListener('click', async () => {
     voicePreview.src = voiceUrl;
     voicePreview.hidden = false;
     preview = voicePreview;
-    voiceStatus.textContent = 'Voice ready. Press make it talk to render.';
+    voiceStatus.textContent = 'Speech generated.';
     voicePreview.play().catch(() => {});
   } catch (error) {
-    voiceStatus.textContent = `Could not make the voice: ${error.message}`;
+    voiceStatus.textContent = `Could not generate speech: ${error.message}`;
   } finally {
     makeVoice.disabled = false;
   }

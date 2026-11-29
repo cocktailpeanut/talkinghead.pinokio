@@ -7,7 +7,7 @@ Turn a portrait and speech into a lip-synced MP4. This launcher runs the [Ampixa
 ## Use in Pinokio
 
 1. Click **Install**, then **Start**. Pinokio displays the local address under **Open Web UI**.
-2. Pick or upload a portrait. Enter English text under **Type what it should say**, then click **make the voice** to preview it. You can also choose a sample voice, upload audio, or record with your microphone.
+2. Pick or upload a portrait. Under **Choose audio**, select a sample recording, upload a recording, or record with your microphone. To use typed text, enter English under **Type what it should say** and click **generate speech** to hear it in the built-in female voice.
 3. Click **make it talk**, then play or download the MP4.
 
 The first use of each model may need internet access to download weights. Speech generation and video rendering run locally. Apple silicon uses Ampixa’s native Core ML path. On NVIDIA Windows and Linux systems, the launcher uses Pinokio’s GPU and driver detection to select a CUDA PyTorch build and checks that CUDA runs. Other configurations use PyTorch with CPU rendering available. Python 3.10 or newer and FFmpeg are supplied by Pinokio.
