@@ -1,0 +1,49 @@
+<div class="drop" style="cursor:auto">
+  <label class="big" for="voiceText">Type what it should say</label>
+  <textarea id="voiceText" rows="3" maxlength="280" placeholder="Hello!" style="width:100%;box-sizing:border-box;resize:vertical;font:13px/1.5 var(--mono);padding:8px"></textarea>
+  <div class="go">
+    <button class="rec" id="makeVoice" type="button">make the voice ▶</button>
+    <span class="n" id="voiceStatus" role="status">heart-nano · English</span>
+  </div>
+  <audio id="voicePreview" controls hidden style="width:100%"></audio>
+</div>
+<script type="module">
+const voiceText = document.getElementById('voiceText');
+const makeVoice = document.getElementById('makeVoice');
+const voiceStatus = document.getElementById('voiceStatus');
+const voicePreview = document.getElementById('voicePreview');
+let voiceUrl;
+
+makeVoice.addEventListener('click', async () => {
+  const text = voiceText.value.trim();
+  if (!text) {
+    voiceStatus.textContent = 'Enter some text first.';
+    voiceText.focus();
+    return;
+  }
+  makeVoice.disabled = true;
+  voiceStatus.textContent = 'Making the voice…';
+  try {
+    const response = await fetch('/api/voice', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text}),
+    });
+    if (!response.ok) throw new Error((await response.json()).error);
+    const wav = await response.blob();
+    if (preview) preview.pause();
+    useAudio(new File([wav], 'Typed voice.wav', {type: 'audio/wav'}));
+    if (voiceUrl) URL.revokeObjectURL(voiceUrl);
+    voiceUrl = URL.createObjectURL(wav);
+    voicePreview.src = voiceUrl;
+    voicePreview.hidden = false;
+    preview = voicePreview;
+    voiceStatus.textContent = 'Voice ready. Press make it talk to render.';
+    voicePreview.play().catch(() => {});
+  } catch (error) {
+    voiceStatus.textContent = `Could not make the voice: ${error.message}`;
+  } finally {
+    makeVoice.disabled = false;
+  }
+});
+</script>
