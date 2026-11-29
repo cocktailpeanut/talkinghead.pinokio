@@ -8,14 +8,21 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import urlsplit
 
+import numpy as np
+import onnxruntime as ort
 from ampixa_talkinghead import renderers
 from ampixa_talkinghead.web.server import DemoHandler, DemoServer, STATIC_DIR
-from sanotts import FrontendError, Synthesizer
+from huggingface_hub import hf_hub_download
+from sanotts import FrontendError, SynthesisResult, Synthesizer
+from sanotts.frontend import load_phoneme_table
+from sanotts.piper_g2p import PiperG2PError, english_text_to_phoneme_ids
 
 from render_progress import FrameProgressJobManager, configure_frame_progress
 
 
-VOICE = "heart-nano"
+MALE_VOICE_MODEL = "en/en_US/libritts/high/en_US-libritts-high.onnx"
+MALE_VOICE_REVISION = "7d1912925c997866f80a3948d2122926c87a6058"
+MALE_VOICE_SPEAKER = "p4535"  # LibriTTS speaker 4535.
 MAX_TEXT_LENGTH = 280
 SAMPLE_AUDIO = '<div class="voices" id="voices"></div>'
 VOICE_SECTION = '<div class="audio-row">'
@@ -42,9 +49,35 @@ def configure_coreml_warp():
     renderers._CoreMLModel = load_model
 
 
+class MaleSynthesizer:
+    def __init__(self):
+        repo = "rhasspy/piper-voices"
+        config_path = Path(hf_hub_download(repo, f"{MALE_VOICE_MODEL}.json", revision=MALE_VOICE_REVISION))
+        model_path = hf_hub_download(repo, MALE_VOICE_MODEL, revision=MALE_VOICE_REVISION)
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        self.phoneme_table = load_phoneme_table(config_path)
+        self.sample_rate = config["audio"]["sample_rate"]
+        self.speaker = np.array([config["speaker_id_map"][MALE_VOICE_SPEAKER]], dtype=np.int64)
+        inference = config["inference"]
+        self.scales = np.array([inference[key] for key in ("noise_scale", "length_scale", "noise_w")], dtype=np.float32)
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 2
+        self.session = ort.InferenceSession(model_path, sess_options=options, providers=["CPUExecutionProvider"])
+
+    def synthesize(self, text):
+        phonemes, _ = english_text_to_phoneme_ids(text, self.phoneme_table)
+        audio, = self.session.run(None, {
+            "input": phonemes[None, :],
+            "input_lengths": np.array([phonemes.size], dtype=np.int64),
+            "scales": self.scales,
+            "sid": self.speaker,
+        })
+        return SynthesisResult(audio=audio.reshape(-1), sample_rate=self.sample_rate)
+
+
 class TalkingHeadHandler(DemoHandler):
     voice_lock = Lock()
-    synthesizer = None
+    synthesizers = {}
 
     def do_GET(self):
         if urlsplit(self.path).path == "/":
@@ -67,14 +100,16 @@ class TalkingHeadHandler(DemoHandler):
             text = request.get("text") if isinstance(request, dict) else None
             if not isinstance(text, str) or not 0 < len(text.strip()) <= MAX_TEXT_LENGTH:
                 raise ValueError(f"Enter 1–{MAX_TEXT_LENGTH} characters of English text.")
+            voice = request.get("voice", "female")
+            if voice not in ("female", "male"):
+                raise ValueError('Choose "female" or "male" for voice.')
             with self.voice_lock:
-                handler = type(self)
-                if handler.synthesizer is None:
-                    handler.synthesizer = Synthesizer(VOICE)
-                result = handler.synthesizer.synthesize(text.strip())
+                if voice not in self.synthesizers:
+                    self.synthesizers[voice] = MaleSynthesizer() if voice == "male" else Synthesizer("heart-nano")
+                result = self.synthesizers[voice].synthesize(text.strip())
             if not result.audio.size:
                 raise ValueError("Enter some words for the voice to read.")
-        except (ValueError, FrontendError) as error:
+        except (ValueError, FrontendError, PiperG2PError) as error:
             self._send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
             return
         except Exception:

@@ -2,17 +2,17 @@
 
 [![Install with Pinokio](https://badges.pinokio.co/install.svg)](https://pinokio.co/resolve?url=https://github.com/cocktailpeanut/talkinghead.pinokio)
 
-Turn a portrait and speech into a lip-synced MP4. This launcher runs the [Ampixa Talking Head server](https://github.com/Ampixa/talkinghead) on `127.0.0.1` and adds local English text-to-speech with [sanoTTS heart-nano](https://github.com/Ampixa/sanoTTS).
+Turn a portrait and speech into a lip-synced MP4. This launcher runs the [Ampixa Talking Head server](https://github.com/Ampixa/talkinghead) on `127.0.0.1` and adds local English text-to-speech with [sanoTTS heart-nano](https://github.com/Ampixa/sanoTTS) and [Piper LibriTTS](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/libritts/high/MODEL_CARD).
 
 ## Use in Pinokio
 
 1. Click **Install**, then **Start**. Pinokio displays the local address under **Open Web UI**.
-2. Pick or upload a portrait. Under **Choose audio**, select a sample recording, upload a recording, or record with your microphone. To use typed text, enter English under **Type what it should say** and click **generate speech** to hear it in the built-in female voice.
+2. Pick or upload a portrait. Under **Choose audio**, select a sample recording, upload a recording, or record with your microphone. To generate speech, enter English under **Type what it should say**, choose a female or male voice under **Voice for typed text**, and click **generate speech**.
 3. Click **make it talk**, then play or download the MP4.
 
 The first use of each model may need internet access to download weights. Speech generation and video rendering run locally. Apple silicon uses Ampixa’s native Core ML path. On NVIDIA Windows and Linux systems, the launcher uses Pinokio’s GPU and driver detection to select a CUDA PyTorch build and checks that CUDA runs. Other configurations use PyTorch with CPU rendering available. Python 3.10 or newer and FFmpeg are supplied by Pinokio.
 
-**Update** pulls the launcher’s tracked Git branch when one is configured, then installs the dependencies declared by the launcher. **Reset** removes the project’s Python environment. Model caches are kept for the next install.
+**Update** pulls the launcher’s tracked Git branch. Restart the app to load the updated code. **Reset** removes the project’s Python environment. Model caches are kept for the next install.
 
 End-to-end rendering was tested on an Apple M1 Max and on Windows with an NVIDIA RTX A4500 using CUDA 13.0. Linux and CUDA 12.8 were checked for configuration selection.
 
@@ -22,7 +22,7 @@ Use the address shown by Pinokio in place of `http://127.0.0.1:8000` in these ex
 
 | Request | Result |
 |---|---|
-| `POST /api/voice` | With JSON `{"text":"Hello from Talking Head."}`, returns a WAV. Text is limited to 280 characters. |
+| `POST /api/voice` | With JSON `{"text":"Hello from Talking Head.","voice":"male"}`, returns a WAV. Text is limited to 280 characters. Use `"female"` or omit `voice` for the default voice. |
 | `POST /api/jobs` | With multipart `face` or `face_example` and `audio` or `audio_example`, queues a render. Reply includes the job ID. One render can run at a time. |
 | `GET /api/jobs/current` | Reports the current job ID, status, and progress. |
 | `GET /api/result` | Downloads the latest completed MP4. |

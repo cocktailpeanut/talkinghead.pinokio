@@ -9,3 +9,8 @@ https://github.com/Ampixa/talkinghead/blob/main/docs/demo/02_napoleon.gif
 
 Ampixa's animation uses Jacques-Louis David's public-domain 1812 portrait of
 Napoleon. The upstream demo credits are at https://ampixa.com/talkinghead/.
+
+Male text-to-speech uses the Piper LibriTTS English model, trained from scratch
+on the LibriTTS corpus by Heiga Zen et al. (CC BY 4.0).
+https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/libritts/high/MODEL_CARD
+https://www.openslr.org/60/

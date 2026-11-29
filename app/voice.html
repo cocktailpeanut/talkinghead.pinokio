@@ -1,15 +1,20 @@
 <div class="drop" style="cursor:auto">
   <label class="big" for="voiceText">Type what it should say</label>
-  <span class="hint" id="textVoice">Text-to-speech voice · English female (heart-nano)</span>
-  <textarea id="voiceText" aria-describedby="textVoice" rows="3" maxlength="280" placeholder="Hello!" style="width:100%;box-sizing:border-box;resize:vertical;font:13px/1.5 var(--mono);padding:8px"></textarea>
+  <textarea id="voiceText" rows="3" maxlength="280" placeholder="Hello!" style="width:100%;box-sizing:border-box;resize:vertical;font:13px/1.5 var(--mono);padding:8px"></textarea>
   <div class="go">
-    <button class="rec" id="makeVoice" type="button" aria-describedby="textVoice">generate speech ▶</button>
+    <label class="hint" for="textVoice">Voice for typed text</label>
+    <select id="textVoice" style="font:13px var(--mono)">
+      <option value="female">English · female</option>
+      <option value="male">English · male</option>
+    </select>
+    <button class="rec" id="makeVoice" type="button">generate speech ▶</button>
     <span class="n" id="voiceStatus" role="status"></span>
   </div>
   <audio id="voicePreview" controls hidden style="width:100%"></audio>
 </div>
 <script type="module">
 const voiceText = document.getElementById('voiceText');
+const textVoice = document.getElementById('textVoice');
 const makeVoice = document.getElementById('makeVoice');
 const voiceStatus = document.getElementById('voiceStatus');
 const voicePreview = document.getElementById('voicePreview');
@@ -22,29 +27,30 @@ makeVoice.addEventListener('click', async () => {
     voiceText.focus();
     return;
   }
-  makeVoice.disabled = true;
-  voiceStatus.textContent = 'Generating speech…';
+  const voice = textVoice.value;
+  makeVoice.disabled = textVoice.disabled = true;
+  voiceStatus.textContent = `Generating ${voice} speech…`;
   try {
     const response = await fetch('/api/voice', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({text}),
+      body: JSON.stringify({text, voice}),
     });
     if (!response.ok) throw new Error((await response.json()).error);
     const wav = await response.blob();
     if (preview) preview.pause();
-    useAudio(new File([wav], 'Typed voice.wav', {type: 'audio/wav'}));
+    useAudio(new File([wav], `Generated ${voice} speech.wav`, {type: 'audio/wav'}));
     if (voiceUrl) URL.revokeObjectURL(voiceUrl);
     voiceUrl = URL.createObjectURL(wav);
     voicePreview.src = voiceUrl;
     voicePreview.hidden = false;
     preview = voicePreview;
-    voiceStatus.textContent = 'Speech generated.';
+    voiceStatus.textContent = `Generated ${voice} speech.`;
     voicePreview.play().catch(() => {});
   } catch (error) {
     voiceStatus.textContent = `Could not generate speech: ${error.message}`;
   } finally {
-    makeVoice.disabled = false;
+    makeVoice.disabled = textVoice.disabled = false;
   }
 });
 </script>
