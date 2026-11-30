@@ -1,4 +1,5 @@
 const nvidia = "gpu === 'nvidia' && (platform === 'win32' || platform === 'linux')"
+const amd = "gpu === 'amd' && (platform === 'win32' || platform === 'linux')"
 
 module.exports = {
   run: [{
@@ -12,7 +13,17 @@ module.exports = {
       ]
     }
   }, {
-    when: `{{!(${nvidia}) && (platform !== 'darwin' || arch !== 'arm64')}}`,
+    when: `{{${amd}}}`,
+    method: "script.start",
+    params: {
+      uri: "torch_amd.js",
+      params: {
+        path: "app",
+        venv: "env"
+      }
+    }
+  }, {
+    when: `{{!(${nvidia}) && !(${amd}) && (platform !== 'darwin' || arch !== 'arm64')}}`,
     method: "shell.run",
     params: {
       path: "app",
